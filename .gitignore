@@ -1,0 +1,46 @@
+# Environment
+.env
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Data (keep structure, ignore content)
+data/pdfs/*.pdf
+data/pdfs/documents_metadata.json
+data/chroma_db/*
+data/*.db
+!data/pdfs/.gitkeep
+!data/chroma_db/.gitkeep
+
+# Node / frontend build
+node_modules/
+frontend/dist/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Logs
+*.log
+
+# Local Claude Code tooling
+.claude/
