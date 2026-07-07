@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG Chatbot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #eeeef1;
+  --surface: #ffffff;
+  --surface-alt: #f7f7f9; 
+  --ink: #1b1b1f;
+  --ink-2: #5c5c66;
+  --ink-3: #9393a0;
+  --border: #d8d8de;
+  --accent: #4338ca;
+  --accent-light: #e8e6fc;
+  --accent-hover: #3730a3;
+  --source-bg: #fef3c7;
+  --source-border: #f59e0b;
+  --success: #059669;
+  --success-bg: #d1fae5;
+  --error: #dc2626;
+  --error-bg: #fee2e2;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,.08);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'Inter', -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  height: 100vh;
+  display: flex;
+  overflow: hidden;
+}
+
+/* ── Sidebar ── */
+.sidebar {
+  width: 300px;
+  min-width: 300px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.sidebar-header {
+  padding: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sidebar-header h1 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sidebar-header h1 .dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+  display: inline-block;
+}
+
+.sidebar-header p {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-top: 4px;
+}
+
+/* Upload zone */
+.upload-zone {
+  margin: 16px;
+  padding: 28px 16px;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+  cursor: pointer;
+  transition: all .2s;
+  position: relative;
+}
+
+.upload-zone:hover, .upload-zone.dragover {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+
+.upload-zone input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.upload-icon {
+  font-size: 28px;
+  margin-bottom: 8px;
+  opacity: .5;
+}
+
+.upload-zone p {
+  font-size: 13px;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.upload-zone .hint {
+  font-size: 11px;
+  color: var(--ink-3);
+  margin-top: 4px;
+}
+
+/* Upload progress */
+.upload-progress {
+  margin: 0 16px 12px;
+  display: none;
+}
+
+.upload-progress.active { display: block; }
+
+.progress-bar {
+  height: 4px;
+  background: var(--bg);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width .3s;
+  width: 0%;
+}
+
+.progress-text {
+  font-size: 11px;
+  color: var(--ink-3);
+  margin-top: 4px;
+}
+
+/* Document list */
+.doc-list-header {
+  padding: 12px 20px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--ink-3);
+}
+
+.doc-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 8px 8px;
+}
+
+.doc-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background .15s;
+  position: relative;
+}
+
+.doc-item:hover { background: var(--surface-alt); }
+.doc-item.selected { background: var(--accent-light); }
+
+.doc-icon {
+  width: 32px; height: 32px;
+  background: var(--error-bg);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.doc-info { flex: 1; min-width: 0; }
+
+.doc-name {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.doc-meta {
+  font-size: 11px;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+
+.doc-delete {
+  opacity: 0;
+  background: none;
+  border: none;
+  color: var(--error);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 4px;
+  border-radius: 4px;
+  transition: opacity .15s;
+}
+
+.doc-item:hover .doc-delete { opacity: 1; }
+.doc-delete:hover { background: var(--error-bg); }
+
+.doc-empty {
+  padding: 24px 20px;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* ── Main Chat Area ── */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-width: 0;
+}
+
+.chat-header {
+  padding: 14px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.chat-title {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.chat-session {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--ink-3);
+  background: var(--surface-alt);
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+
+.new-chat-btn {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition: all .15s;
+}
+
+.new-chat-btn:hover {
+  background: var(--surface-alt);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Messages */
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.message {
+  max-width: 780px;
+  width: 100%;
+  animation: fadeIn .25s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.message.user {
+  align-self: flex-end;
+}
+
+.message.assistant {
+  align-self: flex-start;
+}
+
+.message-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--ink-3);
+  margin-bottom: 6px;
+}
+
+.message.user .message-label { text-align: right; }
+
+.message-body {
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.message.user .message-body {
+  background: var(--accent);
+  color: white;
+  border-bottom-right-radius: 3px;
+}
+
+.message.assistant .message-body {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  border-bottom-left-radius: 3px;
+}
+
+/* Sources */
+.sources {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.source-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 10px;
+  background: var(--source-bg);
+  border: 1px solid var(--source-border);
+  border-radius: 20px;
+  color: #92400e;
+  cursor: pointer;
+  transition: all .15s;
+}
+
+.source-tag:hover {
+  background: #fde68a;
+  transform: translateY(-1px);
+}
+
+/* Source tooltip */
+.source-tooltip {
+  display: none;
+  position: fixed;
+  max-width: 400px;
+  background: var(--ink);
+  color: white;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  line-height: 1.5;
+  z-index: 100;
+  box-shadow: var(--shadow-lg);
+  pointer-events: none;
+}
+
+.source-tooltip.visible { display: block; }
+
+/* Typing indicator */
+.typing {
+  display: flex;
+  gap: 4px;
+  padding: 8px 0;
+}
+
+.typing span {
+  width: 7px; height: 7px;
+  background: var(--ink-3);
+  border-radius: 50%;
+  animation: bounce .6s infinite alternate;
+}
+
+.typing span:nth-child(2) { animation-delay: .15s; }
+.typing span:nth-child(3) { animation-delay: .3s; }
+
+@keyframes bounce {
+  to { transform: translateY(-5px); opacity: .4; }
+}
+
+/* Welcome */
+.welcome {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px;
+}
+
+.welcome-inner h2 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+  margin-bottom: 8px;
+}
+
+.welcome-inner p {
+  font-size: 14px;
+  color: var(--ink-2);
+  max-width: 420px;
+  line-height: 1.6;
+}
+
+.welcome-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+  justify-content: center;
+}
+
+.welcome-prompt {
+  font-size: 13px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all .15s;
+  color: var(--ink-2);
+}
+
+.welcome-prompt:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-light);
+}
+
+/* Input area */
+.input-area {
+  padding: 16px 24px 20px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.input-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  max-width: 780px;
+}
+
+.input-row textarea {
+  flex: 1;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  resize: none;
+  outline: none;
+  background: var(--surface-alt);
+  color: var(--ink);
+  min-height: 46px;
+  max-height: 160px;
+  transition: border-color .15s;
+  line-height: 1.5;
+}
+
+.input-row textarea:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.input-row textarea::placeholder { color: var(--ink-3); }
+
+.send-btn {
+  width: 46px; height: 46px;
+  border-radius: var(--radius);
+  border: none;
+  background: var(--accent);
+  color: white;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .15s;
+  flex-shrink: 0;
+}
+
+.send-btn:hover { background: var(--accent-hover); }
+.send-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  padding: 12px 20px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: var(--shadow-lg);
+  z-index: 200;
+  animation: slideUp .3s ease;
+  transition: opacity .3s;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.toast.success { background: var(--success-bg); color: var(--success); border: 1px solid var(--success); }
+.toast.error { background: var(--error-bg); color: var(--error); border: 1px solid var(--error); }
+
+/* Responsive */
+@media (max-width: 768px) {
+  .sidebar { width: 260px; min-width: 260px; }
+  .messages { padding: 16px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <h1><span class="dot"></span> RAG Chatbot</h1>
+    <p>Upload PDFs, ask questions</p>
+  </div>
+
+  <div class="upload-zone" id="uploadZone">
+    <input type="file" accept=".pdf" id="fileInput">
+    <div class="upload-icon">📄</div>
+    <p>Drop a PDF here or click to upload</p>
+    <span class="hint">Max 50 MB</span>
+  </div>
+
+  <div class="upload-progress" id="uploadProgress">
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-text" id="progressText">Uploading...</div>
+  </div>
+
+  <div class="doc-list-header">Documents</div>
+  <div class="doc-list" id="docList">
+    <div class="doc-empty" id="docEmpty">
+      No documents indexed yet.<br>Upload a PDF to get started.
+    </div>
+  </div>
+</aside>
+
+<!-- Main -->
+<main class="main">
+  <div class="chat-header">
+    <div>
+      <div class="chat-title" id="chatTitle">New conversation</div>
+      <span class="chat-session" id="chatSession" style="display:none"></span>
+    </div>
+    <button class="new-chat-btn" onclick="newChat()">+ New chat</button>
+  </div>
+
+  <div class="messages" id="messages">
+    <div class="welcome" id="welcome">
+      <div class="welcome-inner">
+        <h2>Ask your documents anything</h2>
+        <p>Upload a PDF in the sidebar, then ask questions. Answers are grounded in your documents with page citations.</p>
+        <div class="welcome-prompts">
+          <button class="welcome-prompt" onclick="askPrompt(this)">What is this document about?</button>
+          <button class="welcome-prompt" onclick="askPrompt(this)">Summarize the key points</button>
+          <button class="welcome-prompt" onclick="askPrompt(this)">What are the main conclusions?</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="input-area">
+    <div class="input-row">
+      <textarea id="questionInput" placeholder="Ask a question about your documents..." rows="1"
+                onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"></textarea>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()">➜</button>
+    </div>
+  </div>
+</main>
+
+<!-- Tooltip for source previews -->
+<div class="source-tooltip" id="sourceTooltip"></div>
+
+<script>
+const API = '/api/v1';
+let sessionId = null;
+let isStreaming = false;
+
+// ── Documents ──
+
+async function loadDocuments() {
+  try {
+    const res = await fetch(`${API}/documents`);
+    const data = await res.json();
+    renderDocuments(data.documents || []);
+  } catch (e) {
+    console.error('Failed to load documents:', e);
+  }
+}
+
+function renderDocuments(docs) {
+  const list = document.getElementById('docList');
+  const empty = document.getElementById('docEmpty');
+
+  if (docs.length === 0) {
+    list.innerHTML = '';
+    list.appendChild(empty);
+    empty.style.display = 'block';
+    return;
+  }
+
+  empty.style.display = 'none';
+  list.innerHTML = docs.map(doc => `
+    <div class="doc-item" onclick="selectDoc('${doc.id}', this)" data-id="${doc.id}">
+      <div class="doc-icon">📕</div>
+      <div class="doc-info">
+        <div class="doc-name" title="${esc(doc.filename)}">${esc(doc.filename)}</div>
+        <div class="doc-meta">${doc.page_count} pages · ${doc.chunk_count} chunks</div>
+      </div>
+      <button class="doc-delete" onclick="event.stopPropagation();deleteDoc('${doc.id}')" title="Delete">✕</button>
+    </div>
+  `).join('');
+}
+
+let selectedDocId = null;
+
+function selectDoc(id, el) {
+  document.querySelectorAll('.doc-item').forEach(d => d.classList.remove('selected'));
+  if (selectedDocId === id) {
+    selectedDocId = null;
+    document.getElementById('chatTitle').textContent = 'All documents';
+  } else {
+    selectedDocId = id;
+    el.classList.add('selected');
+    const name = el.querySelector('.doc-name').textContent;
+    document.getElementById('chatTitle').textContent = name;
+  }
+}
+
+async function deleteDoc(id) {
+  if (!confirm('Delete this document and all its vectors?')) return;
+  try {
+    const res = await fetch(`${API}/documents/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      toast('Document deleted', 'success');
+      if (selectedDocId === id) selectedDocId = null;
+      loadDocuments();
+    } else {
+      toast('Delete failed', 'error');
+    }
+  } catch (e) {
+    toast('Delete failed', 'error');
+  }
+}
+
+// ── Upload ──
+
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+
+uploadZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  uploadZone.classList.add('dragover');
+});
+
+uploadZone.addEventListener('dragleave', () => {
+  uploadZone.classList.remove('dragover');
+});
+
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type === 'application/pdf') uploadFile(file);
+  else toast('Please drop a PDF file', 'error');
+});
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) uploadFile(fileInput.files[0]);
+});
+
+async function uploadFile(file) {
+  const progress = document.getElementById('uploadProgress');
+  const fill = document.getElementById('progressFill');
+  const text = document.getElementById('progressText');
+
+  progress.classList.add('active');
+  fill.style.width = '20%';
+  text.textContent = `Uploading ${file.name}...`;
+
+  const form = new FormData();
+  form.append('file', file);
+
+  try {
+    fill.style.width = '50%';
+    text.textContent = 'Processing and indexing...';
+
+    const res = await fetch(`${API}/upload`, { method: 'POST', body: form });
+    const data = await res.json();
+
+    if (res.ok) {
+      fill.style.width = '100%';
+      text.textContent = 'Done!';
+      toast(`"${data.document.filename}" indexed — ${data.document.chunk_count} chunks`, 'success');
+      loadDocuments();
+    } else {
+      text.textContent = 'Failed';
+      toast(data.detail || 'Upload failed', 'error');
+    }
+  } catch (e) {
+    text.textContent = 'Failed';
+    toast('Upload failed — is the server running?', 'error');
+  }
+
+  setTimeout(() => {
+    progress.classList.remove('active');
+    fill.style.width = '0%';
+    fileInput.value = '';
+  }, 2000);
+}
+
+// ── Chat ──
+
+function newChat() {
+  sessionId = null;
+  document.getElementById('messages').innerHTML = `
+    <div class="welcome" id="welcome">
+      <div class="welcome-inner">
+        <h2>Ask your documents anything</h2>
+        <p>Upload a PDF in the sidebar, then ask questions. Answers are grounded in your documents with page citations.</p>
+        <div class="welcome-prompts">
+          <button class="welcome-prompt" onclick="askPrompt(this)">What is this document about?</button>
+          <button class="welcome-prompt" onclick="askPrompt(this)">Summarize the key points</button>
+          <button class="welcome-prompt" onclick="askPrompt(this)">What are the main conclusions?</button>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById('chatSession').style.display = 'none';
+  document.getElementById('chatTitle').textContent = 'New conversation';
+}
+
+function askPrompt(el) {
+  document.getElementById('questionInput').value = el.textContent;
+  sendMessage();
+}
+
+async function sendMessage() {
+  const input = document.getElementById('questionInput');
+  const question = input.value.trim();
+  if (!question || isStreaming) return;
+
+  // Remove welcome screen
+  const welcome = document.getElementById('welcome');
+  if (welcome) welcome.remove();
+
+  // Show user message
+  appendMessage('user', question);
+  input.value = '';
+  autoResize(input);
+
+  // Show typing indicator
+  const typingId = appendTyping();
+
+  isStreaming = true;
+  document.getElementById('sendBtn').disabled = true;
+
+//actual question is not sent to  server (schemas.py)
+  try {
+    const body = { question };
+    if (sessionId) body.session_id = sessionId;
+    if (selectedDocId) body.document_id = selectedDocId;
+
+    const res = await fetch(`${API}/chat/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    // Remove typing indicator
+    removeTyping(typingId);
+
+    if (!res.ok) {
+      const err = await res.json();
+      appendMessage('assistant', `Error: ${err.detail || 'Something went wrong'}`, []);
+      return;
+    }
+
+    // Stream the response
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let answerText = '';
+    let sources = [];
+    let msgEl = null;
+
+    let buffer = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop(); // keep incomplete line in buffer
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const jsonStr = line.slice(6).trim();
+        if (!jsonStr) continue;
+
+        try {
+          const event = JSON.parse(jsonStr);
+
+          if (event.type === 'sources') {
+            sessionId = event.session_id;
+            sources = event.sources || [];
+            updateSessionDisplay();
+          } else if (event.type === 'token') {
+            if (!msgEl) {
+              msgEl = appendMessage('assistant', '', sources);
+            }
+            answerText += event.content;
+            msgEl.querySelector('.message-body').textContent = answerText;
+            scrollToBottom();
+          } else if (event.type === 'error') {
+            if (!msgEl) msgEl = appendMessage('assistant', '', []);
+            msgEl.querySelector('.message-body').textContent = `Error: ${event.detail}`;
+          } else if (event.type === 'done') {
+            sessionId = event.session_id;
+            updateSessionDisplay();
+          }
+        } catch (e) { /* skip parse errors */ }
+      }
+    }
+
+    // If no tokens were streamed, fall back
+    if (!msgEl && answerText === '') {
+      appendMessage('assistant', 'No response received. Are any documents indexed?', []);
+    }
+
+  } catch (e) {
+    removeTyping(typingId);
+    appendMessage('assistant', `Connection error: ${e.message}. Is the server running?`, []);
+  } finally {
+    isStreaming = false;
+    document.getElementById('sendBtn').disabled = false;
+    input.focus();
+  }
+}
+
+// ── Message Rendering ──
+
+function appendMessage(role, text, sources) {
+  const container = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = `message ${role}`;
+
+  let sourcesHtml = '';
+  if (sources && sources.length > 0) {
+    sourcesHtml = `<div class="sources">${
+      sources.map((s, i) => `<span class="source-tag"
+        onmouseenter="showTooltip(event, ${esc2(JSON.stringify(s.content))})"
+        onmouseleave="hideTooltip()">Page ${s.page}</span>`
+      ).join('')
+    }</div>`;
+  }
+
+  div.innerHTML = `
+    <div class="message-label">${role === 'user' ? 'You' : 'Assistant'}</div>
+    <div class="message-body">${esc(text)}</div>
+    ${role === 'assistant' ? sourcesHtml : ''}
+  `;
+
+  container.appendChild(div);
+  scrollToBottom();
+  return div;
+}
+
+let typingCounter = 0;
+function appendTyping() {
+  const id = `typing-${++typingCounter}`;
+  const container = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'message assistant';
+  div.id = id;
+  div.innerHTML = `
+    <div class="message-label">Assistant</div>
+    <div class="message-body">
+      <div class="typing"><span></span><span></span><span></span></div>
+    </div>`;
+  container.appendChild(div);
+  scrollToBottom();
+  return id;
+}
+
+function removeTyping(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+// ── Source Tooltip ──
+
+function showTooltip(event, content) {
+  const tip = document.getElementById('sourceTooltip');
+  tip.textContent = content;
+  tip.classList.add('visible');
+
+  const rect = event.target.getBoundingClientRect();
+  let left = rect.left;
+  let top = rect.bottom + 8;
+
+  if (left + 400 > window.innerWidth) left = window.innerWidth - 420;
+  if (top + 200 > window.innerHeight) top = rect.top - 200;
+
+  tip.style.left = left + 'px';
+  tip.style.top = top + 'px';
+}
+
+function hideTooltip() {
+  document.getElementById('sourceTooltip').classList.remove('visible');
+}
+
+// ── Utilities ──
+
+function updateSessionDisplay() {
+  if (sessionId) {
+    const el = document.getElementById('chatSession');
+    el.textContent = sessionId.slice(0, 8) + '...';
+    el.style.display = 'inline-block';
+  }
+}
+
+function scrollToBottom() {
+  const el = document.getElementById('messages');
+  el.scrollTop = el.scrollHeight;
+}
+
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+function esc2(str) {
+  return str.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+function toast(msg, type = 'success') {
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 3500);
+}
+
+// Auto-resize textarea
+const textarea = document.getElementById('questionInput');
+textarea.addEventListener('input', () => autoResize(textarea));
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+}
+
+// Init
+loadDocuments();
+</script>
+</body>
+</html>
